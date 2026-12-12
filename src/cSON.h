@@ -124,7 +124,7 @@ static int cSON_read_string(const char* s,int i,char** out,size_t* cap){
 }
 
 static int cSON_read_if_expr(const char* s,int i,char** out,size_t* cap){
-    size_t n=0;i++;
+    size_t n=0;
     while(s[i]!='\0'){
         if(s[i]=='"'&&*cSON_skip_ws(s+i+1)==':'){ if(!cSON_buf_ensure(out,cap,n+1)) break; (*out)[n]='\0'; return i; }
         if(s[i]=='\n'){ if(!cSON_buf_ensure(out,cap,n+1)) break; (*out)[n]='\0'; return i; }
@@ -227,7 +227,8 @@ int cSON_parse(cSON_Obj** root, const char* path) {
                 p=7;
                 while (defbuf[p] == ' ') p++;
                 while ((size_t)p<defbufpos) {
-                    if (defbuf[p]==' ') break;
+                    if (defbuf[p]==' ' || defbuf[p]=='\t' || defbuf[p]=='\n' || defbuf[p]=='\r') break;
+
                     if (!cSON_buf_ensure(&varbuf, &varcap, varbufpos + 2)) goto oom;
                     varbuf[varbufpos++] = defbuf[p];
                     p++;
@@ -239,9 +240,11 @@ int cSON_parse(cSON_Obj** root, const char* path) {
                     valbuf[valbufpos++] = defbuf[p];
                     p++;
                 }
+                if (!cSON_buf_ensure(&varbuf, &varcap, varbufpos + 2)) goto oom;
                 varbuf[varbufpos] = '\0';
+                if (!cSON_buf_ensure(&valbuf, &valcap, valbufpos + 2)) goto oom;
                 valbuf[valbufpos] = '\0';
-                if (strncmp(defbuf, "#define", 7)==0) {
+                if (varbufpos > 0 && strncmp(defbuf, "#define", 7)==0) {
                     if (!cSON_buf_ensure((char**)&macros, &macrocap, (macroc + 1) * sizeof *macros)) goto oom;
                     macros[macroc].name = cSON_strdup(varbuf);
                     macros[macroc].value = cSON_strdup(valbuf);
