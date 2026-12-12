@@ -125,6 +125,7 @@ static int cSON_read_string(const char* s,int i,char** out,size_t* cap){
 
 static int cSON_read_if_expr(const char* s,int i,char** out,size_t* cap){
     size_t n=0;
+    if(s[i]=='"') i++;
     while(s[i]!='\0'){
         if(s[i]=='"'&&*cSON_skip_ws(s+i+1)==':'){ if(!cSON_buf_ensure(out,cap,n+1)) break; (*out)[n]='\0'; return i; }
         if(s[i]=='\n'){ if(!cSON_buf_ensure(out,cap,n+1)) break; (*out)[n]='\0'; return i; }
