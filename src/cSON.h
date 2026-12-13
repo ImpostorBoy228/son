@@ -1,7 +1,6 @@
 #pragma once
 
-// This code is so clean I feel sick
-
+#include <sys/types.h>
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -41,7 +40,7 @@ cSON_Obj* cSON_collapse_inlines(cSON_Obj* root);
 
 int cSON_gen_evalpoint(const char* out_path, const char* son_path);
 
-#ifdef son😭😭😭😭
+// #ifdef son😭😭😭😭
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -413,6 +412,38 @@ void cSON_dump(const cSON_Obj* o, int d) {
     }
 }
 
+static void cSON_ser_escaped(FILE* f, const char* s)
+{
+    fputc('"', f);
+    if (s) {
+        for (const char* p = s; *p; ++p) {
+            switch (*p) {
+                case '\n':
+                    fputs("\\n", f);
+                    break;
+                case '\t':
+                    fputs("\\n", f);
+                    break;
+                case '"':
+                    break;
+                case '\\':
+                    break;
+
+                default:
+            }
+        }
+    }
+}
+
+int cSON_serialize(const cSON_Obj* o, const char* filepath) {
+    // write code with clear mind
+    FILE* f = fopen(filepath, "w");
+    if (!o || !f) return 5;
+    cSON_ser_list(f, o, 0);
+    if (fclose(f)!=0) return 8;
+    return 0;
+}
+
 static cSON_Obj* cSON_if_by_index(cSON_Obj* o, int* counter, int target) {
     if (!o) return NULL;
     for (cSON_Obj* c = o->child; c; c = c->next) {
@@ -664,7 +695,7 @@ int cSON_gen_evalpoint(const char* out_path, const char* son_path) {
     return 1;
 }
 
-#endif /* son😭😭😭😭 */
+//#endif /* son😭😭😭😭 */
 
 #ifdef __cplusplus
 }
