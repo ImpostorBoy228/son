@@ -391,6 +391,90 @@ static void test_apply_inline_no_collapse(void) {
     cSON_free(root);
 }
 
+static void test_serialize_roundtrip(void) {
+    cSON_Obj* root = parse_ok("ser_src.son",
+        "{\n"
+        "    \"a\": \"say \\\"hi\\\"\\n\\tline\\\\end\"\n"
+        "    \"empty\": {}\n"
+        "    \"nested\": {\"b\": \"v\"}\n"
+        "}\n");
+    if (!root) return;
+
+    char out[1024];
+    snprintf(out, sizeof out, "%s/ser_out.son", dir);
+    CHECK(cSON_serialize(root, out) == 0);
+
+    cSON_Obj* again = NULL;
+    CHECK(cSON_parse(&again, out) == 1);
+    CHECK(again != NULL);
+    if (again) {
+        const char* v = cSON_get(again, "a");
+        CHECK(v && strcmp(v, "say \"hi\"\n\tline\\end") == 0);
+        const cSON_Obj* empty = cSON_find(again, "empty");
+        CHECK(empty && empty->type == CSON_OBJECT && empty->child == NULL);
+        const cSON_Obj* nested = cSON_find(again, "nested");
+        CHECK(nested && cSON_get(nested, "b") &&
+              strcmp(cSON_get(nested, "b"), "v") == 0);
+        cSON_free(again);
+    }
+    CHECK(cSON_serialize(NULL, out) == 5);
+    cSON_free(root);
+}
+
+static void test_serialize_if_inline(void) {
+    cSON_Obj* root = parse_ok("ser_if_src.son",
+        "{\n"
+        "    \"n\": {\n"
+        "        !!\"__c__\": \"char* poo(){return \\\"998\\\";}\"\n"
+        "    }\n"
+        "    \"m\": {\n"
+        "        !!\"__asm__\": \"char* ares(){return \\\"42\\\";}\"\n"
+        "    }\n"
+        "    \"x\": {\n"
+        "        !\"if(owo == \"dick\")\": {\n"
+        "            \"b\": \"v\"\n"
+        "        }\n"
+        "    }\n"
+        "}\n");
+    if (!root) return;
+
+    char out[1024];
+    snprintf(out, sizeof out, "%s/ser_if_out.son", dir);
+    CHECK(cSON_serialize(root, out) == 0);
+
+    cSON_Obj* again = NULL;
+    CHECK(cSON_parse(&again, out) == 1);
+    CHECK(again != NULL);
+    if (again) {
+        const cSON_Obj* n = cSON_find(again, "n");
+        const cSON_Obj* inc = n ? n->child : NULL;
+        CHECK(inc && inc->type == CSON_INLINE_C);
+        CHECK(inc && inc->value &&
+              strcmp(inc->value, "char* poo(){return \"998\";}") == 0);
+
+        const cSON_Obj* m = cSON_find(again, "m");
+        const cSON_Obj* ina = m ? m->child : NULL;
+        CHECK(ina && ina->type == CSON_INLINE_ASM);
+        CHECK(ina && ina->value &&
+              strcmp(ina->value, "char* ares(){return \"42\";}") == 0);
+
+        const cSON_Obj* x = cSON_find(again, "x");
+        const cSON_Obj* ifn = x ? x->child : NULL;
+        CHECK(ifn && ifn->type == CSON_IF);
+        CHECK(ifn && ifn->value &&
+              strcmp(ifn->value, "if(owo == \"dick\")") == 0);
+        CHECK(ifn && ifn->child && cSON_get(ifn->child, "b") &&
+              strcmp(cSON_get(ifn->child, "b"), "v") == 0);
+
+        cSON_apply_if(again, 0, 1);
+        const cSON_Obj* x2 = cSON_find(again, "x");
+        CHECK(x2 && cSON_get(x2, "b") &&
+              strcmp(cSON_get(x2, "b"), "v") == 0);
+        cSON_free(again);
+    }
+    cSON_free(root);
+}
+
 static void test_gen_evalpoint(void) {
     const char* son = write_fixture("gen.son",
         "#define VAR dick\n"
@@ -520,6 +604,8 @@ int main(void) {
     test_if_siblings_apply();
     test_apply_inline_collapse();
     test_apply_inline_no_collapse();
+    test_serialize_roundtrip();
+    test_serialize_if_inline();
     test_gen_evalpoint();
     test_integration_evalpoint();
     test_empty();

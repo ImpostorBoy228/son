@@ -11,6 +11,9 @@ int main(void) {
     printf("%s\n", cSON_get(emm, "f2"));                      // bubububu
     printf("%s\n", cSON_get(emm, "important code result"));  // 998
     printf("%s\n", cSON_get(emm, "assembler result"));       // 42
+
+    cSON_serialize(tree, "serialized.son");
+
     cSON_free(tree);
     return 0;
 }

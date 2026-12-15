@@ -40,6 +40,8 @@ cSON_Obj* cSON_collapse_inlines(cSON_Obj* root);
 
 int cSON_gen_evalpoint(const char* out_path, const char* son_path);
 
+int cSON_serialize(const cSON_Obj* o, const char* filepath);
+
 // #ifdef son😭😭😭😭
 
 #include <stdio.h>
@@ -422,23 +424,88 @@ static void cSON_ser_escaped(FILE* f, const char* s)
                     fputs("\\n", f);
                     break;
                 case '\t':
-                    fputs("\\n", f);
+                    fputs("\\t", f);
                     break;
                 case '"':
+                    fputs("\\\"", f);
                     break;
                 case '\\':
+                    fputs("\\\\", f);
                     break;
-
                 default:
+                    fputc(*p, f);
+                    break;
             }
+        }
+    }
+    fputc('"', f);
+}
+
+static void cSON_ser_raw(FILE* f, const char* s) {
+    fputc('"', f);
+    if (s) fputs(s, f);
+    fputc('"', f);
+}
+
+static void cSON_ser_list(FILE* f, const cSON_Obj* first, int d) {
+    for (const cSON_Obj* c = first; c; c = c->next) {
+        for (int i = 0; i < d; ++i) fputs("  ", f);
+
+        switch (c->type) {
+        case CSON_OBJECT:
+        case CSON_STRING:
+            if (c->key) {
+                cSON_ser_escaped(f, c->key);
+                fputs(": ", f);
+            }
+            if (c->child) {
+                fputs("{\n", f);
+                cSON_ser_list(f, c->child, d + 1);
+                for (int i = 0; i < d; ++i) fputs("  ", f);
+                fputs("}\n", f);
+            } else if (c->type == CSON_OBJECT) {
+                fputs("{}\n", f);              /* пустой объект */
+            } else {
+                cSON_ser_escaped(f, c->value ? c->value : "");
+                fputc('\n', f);
+            }
+            break;
+
+        case CSON_IF: {
+            fputc('!', f);
+            cSON_ser_raw(f, c->value ? c->value : "0");
+            fputs(": ", f);
+            const cSON_Obj* body = c->child;
+            if (body && body->type == CSON_OBJECT && body->key == NULL)
+                body = body->child;
+            if (body) {
+                fputs("{\n", f);
+                cSON_ser_list(f, body, d + 1);
+                for (int i = 0; i < d; ++i) fputs("  ", f);
+                fputs("}\n", f);
+            } else {
+                fputs("{}\n", f);
+            }
+            break;
+        }
+
+        case CSON_INLINE_C:
+        case CSON_INLINE_ASM:
+            fputs("!!", f);
+            cSON_ser_raw(f, c->type == CSON_INLINE_ASM
+                            ? "__asm__" : "__c__");
+            fputc(' ', f);
+            cSON_ser_escaped(f, c->value ? c->value : "");
+            fputc('\n', f);
+            break;
         }
     }
 }
 
 int cSON_serialize(const cSON_Obj* o, const char* filepath) {
-    // write code with clear mind
+    if (!o || !filepath) return 5;
     FILE* f = fopen(filepath, "w");
-    if (!o || !f) return 5;
+    if (!f) return 5;
     cSON_ser_list(f, o, 0);
     if (fclose(f)!=0) return 8;
     return 0;

@@ -1,7 +1,7 @@
 ## son😭😭😭😭
 ### a great json alternative. Why son? json was father😭😭😭
 ## TODO
-functions for changing nodes & writing files 
+functions for changing nodes
 
 ### contents (click the shit)
 - [features](#features)
@@ -9,6 +9,7 @@ functions for changing nodes & writing files
 - [how this shit compiles](#how-this-shit-compiles-and-how-it-supports-if-expressions-and-executions-inside-c)
 - [what is `cSON_evalpoint()`?](#what-is-csonevalpoint)
 - [how to use this shit](#how-to-use-this-shit)
+- [serialization](#serialization)
 - [api docs](#api-docs)
 
 ### features
@@ -34,6 +35,8 @@ Only this syntax supported. one define at one string. no comments at this string
 
 6. vim syntax highlighting. install:
    `mkdir -p ~/.vim/syntax && cp son.vim ~/.vim/syntax/son.vim`, then in `~/.vimrc`: `autocmd BufNewFile,BufRead *.son setfiletype son`
+
+7. serialization back to `.son` with `cSON_serialize()`. writes a valid `.son` file that can be parsed again; quotes, backslashes, newlines and tabs are escaped, and objects/IFs/inline code are preserved
 
 ### full .son file example
 ```son
@@ -104,13 +107,26 @@ int main(void) {
     cSON_Obj* tree = cSON_evalpoint();
     const cSON_Obj* emm = cSON_find(tree, "emm");
     printf("%s\n", cSON_get(emm, "f1"));                      // lol
-    printf("%s\n", cSON_get(tree, "important code result"));  // 998
-    printf("%s\n", cSON_get(tree, "assembler result"));       // 42
+    printf("%s\n", cSON_get(emm, "f2"));                      // bubububu
+    printf("%s\n", cSON_get(emm, "important code result"));  // 998
+    printf("%s\n", cSON_get(emm, "assembler result"));       // 42
+
+    cSON_serialize(tree, "serialized.son");
+
     cSON_free(tree);
     return 0;
 }
 ```
 (free the tree, not the vibe)
+
+### serialization
+`cSON_serialize(root, path)` writes the tree back to a `.son` file. pass the root object (the one returned by `cSON_evalpoint()` or `cSON_parse`), not a nested node — otherwise only that node and its following siblings will be written without the outer `{}`.
+
+```c
+cSON_Obj* tree = cSON_evalpoint();
+cSON_serialize(tree, "serialized.son");
+```
+Output is valid `.son` and can be parsed again with `cSON_parse()`. Strings and keys are escaped (`\"`, `\\`, `\n`, `\t`), empty objects are written as `{}`, and IF/inline nodes keep their syntax. returns `0` on success, `5` on invalid args / open error, `8` on close error.
 
 ### API docs
 everything takes a `cSON_Obj*` tree. root is an object, its `child` list holds objects or strings.
@@ -124,5 +140,6 @@ everything takes a `cSON_Obj*` tree. root is an object, its `child` list holds o
 - `void cSON_apply_inline(cSON_Obj* root, int index, const char* value)` — replace the result of inline c/asm #`index` with `value`. called inside `cSON_evalpoint`
 - `cSON_Obj* cSON_collapse_inlines(cSON_Obj* root)` — turn objects with a single inline child into plain strings (`"res": {!!"__c__": ...}` -> `"res": "998"`). returns root. called inside `cSON_evalpoint`
 - `int cSON_gen_evalpoint(const char* out_path, const char* son_path)` — generate `SONEVAL.ass` (static funcs + `cSON_evalpoint` macro). returns 1 if ok
+- `int cSON_serialize(const cSON_Obj* o, const char* filepath)` — write tree back to a `.son` file. pass the root object; strings/keys are escaped so the result can be parsed again. returns `0` on success, `5` if `o`/`filepath` is NULL or file can't be opened, `8` if closing the file fails
 - `cSON_Obj` — a node: `type`, `parent`, `child`, `next`, `key`, `value`
 - `cSON_Type` — `CSON_OBJECT`, `CSON_STRING`, `CSON_IF`, `CSON_INLINE_C`, `CSON_INLINE_ASM`

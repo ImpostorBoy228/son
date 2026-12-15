@@ -4,3 +4,4 @@ SONEVAL.ass
 tests/test
 .gen-soneval
 *.swp
+serialized.son
